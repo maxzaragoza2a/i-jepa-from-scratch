@@ -100,7 +100,7 @@ _VITS = dict(embed_dim=384, depth=12, num_heads=6,
              predictor_embed_dim=192, predictor_depth=6, predictor_num_heads=6,
              batch_size=256, epochs=100, learning_rate=5e-4, warmup_epochs=10)
 PRESETS = {
-    # First run, see result_analysis/RESULTATS.md.
+    # First run, see docs/RESULTATS.md.
     "cifar10_d128": dict(**DATASETS["cifar10"], **_D128),
     "cifar10_d256": dict(**DATASETS["cifar10"]),
     "stl10_d128": dict(**DATASETS["stl10"], **_D128),

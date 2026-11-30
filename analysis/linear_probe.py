@@ -14,8 +14,8 @@ Un encodeur aléatoire de même architecture sert de référence : l'écart entr
 les deux est ce que le pré-entraînement a appris.
 
 Usage (depuis la racine du projet) :
-    python result_analysis/linear_probe.py --run cifar10_d128
-    python result_analysis/linear_probe.py --run cifar10_d128 stl10_vits
+    python analysis/linear_probe.py --run cifar10_d128
+    python analysis/linear_probe.py --run cifar10_d128 stl10_vits
 """
 
 import argparse

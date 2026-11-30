@@ -36,11 +36,11 @@ Tiny ImageNet (64x64) is the alternative, but it is not in `tfds` as standard an
 - [ ] Re-check the batch size and the number of epochs: 100k images instead of 50k, so twice as many steps per epoch.
 
 ### Analysis scripts
-- [x] `result_analysis/check_collapse.py`, `result_analysis/predicted_fill.py`, `experimentation/test_image.py`: `--run` loads the matching config and checkpoint.
-- [x] `result_analysis/predicted_fill.py`: update the "CIFAR-10" docstrings and labels; the retrieval bank is the test split of the run's dataset.
-- [x] `result_analysis/plot_loss.py`: `--run` reads `logs/<run>.log`.
-- [x] `experimentation/test_image.py`: update the comments and plot titles that mention 32x32 / CIFAR-10.
-- [ ] Once trained, re-run on `img/bird1.jpg` (`prediction_bird1_v2.png`) to compare with v1.
+- [x] `analysis/check_collapse.py`, `analysis/predicted_fill.py`, `analysis/predict_image.py`: `--run` loads the matching config and checkpoint.
+- [x] `analysis/predicted_fill.py`: update the "CIFAR-10" docstrings and labels; the retrieval bank is the test split of the run's dataset.
+- [x] `analysis/plot_loss.py`: `--run` reads `logs/<run>.log`.
+- [x] `analysis/predict_image.py`: update the comments and plot titles that mention 32x32 / CIFAR-10.
+- [ ] Once trained, re-run on `images/bird1.jpg` (`figures/stl10_d128/bird1.png`) to compare with v1.
 - [x] `jepa/visualise.py`: `--run`, masks plot checked at 64x64.
 
 ### Tests
@@ -83,10 +83,10 @@ For each run (`cifar10_d128` as the baseline, `cifar10_d256`, then STL-10 and `s
 - [ ] Loss curve (`plot_loss.py`).
 - [ ] Collapse check: normalised std (ideal ~`1/sqrt(embed_dim)`), dead dimensions, effective rank.
 - [ ] Nearest-neighbour retrieval rate of the true patch (`predicted_fill.py`), currently 51%.
-- [ ] Qualitative test on `experimentation/img/bird1.jpg`, currently ~46%: is the shape of the bird / branch recovered?
-- [x] Linear probe on the labelled splits: `result_analysis/linear_probe.py` (frozen target encoder, mean of the tokens, logistic regression, C chosen on 10% of the train split). `cifar10_d128`: **56.6%** test accuracy, against 45.0% for a random encoder.
+- [ ] Qualitative test on `images/bird1.jpg`, currently ~46%: is the shape of the bird / branch recovered?
+- [x] Linear probe on the labelled splits: `analysis/linear_probe.py` (frozen target encoder, mean of the tokens, logistic regression, C chosen on 10% of the train split). `cifar10_d128`: **56.6%** test accuracy, against 45.0% for a random encoder.
 - [ ] Linear probe of every new run (`stl10_vits`: **74.1%**, against 45.7% for a random encoder).
-- [ ] Add the results to `result_analysis/RESULTATS.md` and update `PROGRESS.md`.
+- [ ] Add the results to `docs/RESULTATS.md` and update `PROGRESS.md`.
 
 ---
 
@@ -103,8 +103,8 @@ Branch `stl10-vits`.
 - [x] `jepa/config.py`: `stl10_96` dataset (mean / std of the unlabelled split recomputed at 96x96: std (0.2687, 0.2613, 0.2685), higher than at 64x64 where the resize smooths the images) and `stl10_vits` preset: batch 256, 100 epochs, learning rate 5e-4, 10 epochs of warmup.
 - [x] `jepa/data.py`: no resize when the image is already at `image_size`. `$TFDS_DATA_DIR` sets where STL-10 is read.
 - [x] `jepa/train.py`: compiled step and EMA, `--resume` (section 3 above).
-- [x] `result_analysis/linear_probe.py` (section 4 above).
-- [x] `result_analysis/predicted_fill.py`: the retrieval bank is 2048 images whatever the batch size (295k candidate patches on the 12x12 grid).
+- [x] `analysis/linear_probe.py` (section 4 above).
+- [x] `analysis/predicted_fill.py`: the retrieval bank is 2048 images whatever the batch size (295k candidate patches on the 12x12 grid).
 - [x] `requirements-gpu.txt` (Linux, `tensorflow[and-cuda]`), `scikit-learn` added to `requirements.txt`.
 - [x] `scripts/train_slurm.sh`: one-GPU SLURM job, `--resume` on every submission, `MAX_STEPS=50` for a smoke test.
 - [x] Tests: masks on the 12x12 grid, the `stl10_vits` preset and its weight count, the compiled step (one trace, the right loss, the target encoder left to the EMA), the resume.
@@ -121,8 +121,8 @@ The ETIS server is reached over SSH, with no job scheduler: the run goes in `tmu
 ### Evaluation
 - [x] Collapse check: normalised std 0.0507 (ideal ~1/sqrt(384) = 0.051), 0 dead dimensions, effective rank 228 per image (94 for a random encoder).
 - [x] Linear probe on the STL-10 labelled splits (5k train / 8k test): **74.1%** test accuracy, against 45.7% for a random encoder.
-- [x] Loss curve: [`loss_par_step_stl10_vits.png`](result_analysis/loss_par_step_stl10_vits.png), minimum 0.095 at step 750, peak ~0.42, end 0.400.
+- [x] Loss curve: [`figures/stl10_vits/loss.png`](../figures/stl10_vits/loss.png), minimum 0.095 at step 750, peak ~0.42, end 0.400.
 - [x] Retrieval rate (`predicted_fill.py`): **68%** of true patches found among 294k (51% for `cifar10_d128`).
-- [x] `bird1.jpg` at 96x96 ([`prediction_bird1_v3.png`](experimentation/prediction_bird1_v3.png)): 51% (~46% before); blue now appears where the bird is, but the head and the branch are not recovered.
+- [x] `bird1.jpg` at 96x96 ([`figures/stl10_vits/bird1.png`](../figures/stl10_vits/bird1.png)): 51% (~46% before); blue now appears where the bird is, but the head and the branch are not recovered.
 - [ ] Compare with `stl10_d128` / `stl10_d256` once trained (the second GPU is free).
 - [ ] Normalise the targets before the loss (parameter-free layer norm, as in the I-JEPA paper) and compare on a separate run.

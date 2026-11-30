@@ -12,6 +12,7 @@ All images share the same mask, as in training.
 """
 
 import argparse
+import os
 
 import numpy as np
 
@@ -138,6 +139,7 @@ def plot_masked_samples(config=None, seed=None, num_images=5, out=None, show=Tru
     fig.tight_layout()
 
     if out:
+        os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
         fig.savefig(out, dpi=140, bbox_inches="tight")
         print(f"saved to {out}")
     if show:
@@ -156,7 +158,7 @@ def main():
                         help="reproduce a specific draw (default: random)")
     parser.add_argument("--images", type=int, default=5,
                         help="how many images to show (default: 5)")
-    parser.add_argument("--out", default="masked_samples.png",
+    parser.add_argument("--out", default="figures/masked_samples.png",
                         help="where to save the figure")
     parser.add_argument("--no-show", action="store_true",
                         help="save without opening a window")

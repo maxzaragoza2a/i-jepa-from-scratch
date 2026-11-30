@@ -1,8 +1,8 @@
 """Trace la loss du pré-entraînement à chaque step loggé, à partir de logs/<run>.log.
 
 Usage (depuis la racine du projet) :
-    python result_analysis/plot_loss.py                    # DEFAULT_RUN
-    python result_analysis/plot_loss.py --run cifar10_d128
+    python analysis/plot_loss.py                    # DEFAULT_RUN
+    python analysis/plot_loss.py --run cifar10_d128
 """
 import argparse
 import re
@@ -19,11 +19,12 @@ from jepa.config import DEFAULT_RUN, PRESETS  # noqa: E402
 parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
 parser.add_argument("--run", default=DEFAULT_RUN, choices=sorted(PRESETS),
                     help="run dont on trace la loss (preset de jepa/config.py)")
-parser.add_argument("--out", default=None, help="défaut : loss_par_step_<run>.png")
+parser.add_argument("--out", default=None, help="défaut : figures/<run>/loss.png")
 args = parser.parse_args()
 
 LOG = ROOT / "logs" / f"{args.run}.log"
-OUT = Path(args.out) if args.out else Path(__file__).resolve().parent / f"loss_par_step_{args.run}.png"
+OUT = Path(args.out) if args.out else ROOT / "figures" / args.run / "loss.png"
+OUT.parent.mkdir(parents=True, exist_ok=True)
 
 text = LOG.read_text(encoding="utf-8", errors="ignore")
 

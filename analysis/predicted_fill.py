@@ -10,10 +10,10 @@ Lignes : image originale, ce que voit le modèle (contexte), prédiction (contex
 comme à l'entraînement.
 
 Usage (depuis la racine du projet) :
-    python result_analysis/predicted_fill.py
-    python result_analysis/predicted_fill.py --seed 3 --images 3
-    python result_analysis/predicted_fill.py --run cifar10_d128
-    python result_analysis/predicted_fill.py --target-scale 0.07 0.10   # blocs 2x plus petits
+    python analysis/predicted_fill.py
+    python analysis/predicted_fill.py --seed 3 --images 3
+    python analysis/predicted_fill.py --run cifar10_d128
+    python analysis/predicted_fill.py --target-scale 0.07 0.10   # blocs 2x plus petits
 """
 
 import argparse
@@ -167,12 +167,17 @@ def main():
     parser.add_argument("--seed", type=int, default=0, help="tirage du masque et des images")
     parser.add_argument("--images", type=int, default=3)
     parser.add_argument("--out", default=None,
-                        help="image produite (défaut : predicted_samples_<run>.png)")
+                        help="image produite (défaut : figures/<run>/predictions.png)")
     parser.add_argument("--target-scale", type=float, nargs=2, metavar=("MIN", "MAX"),
                         help="aire de chaque bloc cible en fraction de la grille "
                              "(défaut : celle de l'entraînement, 0.15 0.20)")
     args = parser.parse_args()
-    out = args.out or str(Path(__file__).parent / f"predicted_samples_{args.run}.png")
+    if args.out:
+        out = args.out
+    else:
+        out = ROOT / "figures" / args.run / "predictions.png"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out = str(out)
 
     config = get_config(args.run)
     if args.target_scale:

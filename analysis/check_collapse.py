@@ -11,8 +11,8 @@ Mesuré sur deux niveaux : l'embedding moyen de chaque image (moyenne des 64
 tokens, 144 pour stl10_vits), et tous les tokens pris séparément.
 
 Usage (depuis la racine du projet) :
-    python result_analysis/check_collapse.py                    # DEFAULT_RUN
-    python result_analysis/check_collapse.py --run cifar10_d128
+    python analysis/check_collapse.py                    # DEFAULT_RUN
+    python analysis/check_collapse.py --run cifar10_d128
 """
 
 import argparse

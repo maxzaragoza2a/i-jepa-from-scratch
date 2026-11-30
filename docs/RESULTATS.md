@@ -33,7 +33,7 @@ Les 767 warnings sont des `DeprecationWarning` de NumPy 2 / gast, sans impact su
 
 ### Évolution de la loss
 
-![Loss par step](loss_par_step.png)
+![Loss par step](../figures/cifar10_d128/loss.png)
 
 *Généré par `plot_loss.py` à partir de `logs/cifar10_d128.log` (loss loggée tous les 50 steps).*
 
@@ -64,7 +64,7 @@ Script : `check_collapse.py`, sur 1 024 images de test. Encodeur cible entraîn�
 
 Script : `predicted_fill.py`. I-JEPA prédit des embeddings, pas des pixels. Chaque patch masqué est donc remplacé par le patch d'une **autre** image de test dont l'embedding (encodeur cible) est le plus proche de la prédiction. La banque contient 2 048 images, soit 131k patchs.
 
-![Prédictions](predicted_samples.png)
+![Prédictions](../figures/cifar10_d128/predictions.png)
 
 - Le vrai patch est le plus proche voisin de sa prédiction dans **51 % des cas** (40/78), parmi 131k candidats.
 - Les patchs retrouvés sont cohérents en couleur et en texture : fond bleu-gris, pelage brun, herbe sèche. Pour les zones d'objet, la cohérence de forme est plus faible.
@@ -99,7 +99,7 @@ Script : `linear_probe.py` (ajouté le 12/11/2026). L'encodeur cible est figé ;
 | EMA | 0,996 → 1,0 |
 | Matériel | 1 NVIDIA RTX PRO 6000 Blackwell (serveur ETIS), ~112 s/epoch (~0,29 s/step), ~3 h 10 au total |
 
-![Loss par step, stl10_vits](loss_par_step_stl10_vits.png)
+![Loss par step, stl10_vits](../figures/stl10_vits/loss.png)
 
 *Généré par `plot_loss.py --run stl10_vits` à partir de `logs/stl10_vits.log` (minimum 0,095 au step 750).*
 
@@ -128,15 +128,15 @@ Script : `linear_probe.py` (ajouté le 12/11/2026). L'encodeur cible est figé ;
 
 `predicted_fill.py --run stl10_vits` : banque de 2 048 images de test, soit 294k patchs.
 
-![Prédictions stl10_vits](predicted_samples_stl10_vits.png)
+![Prédictions stl10_vits](../figures/stl10_vits/predictions.png)
 
 - Le vrai patch est le plus proche voisin de sa prédiction dans **68 % des cas** (140/207), contre 51 % pour `cifar10_d128` avec une banque plus de 2× plus grande.
 - Le modèle respecte la **disposition** de la scène et plus seulement les couleurs : sur le cargo, la coque rouge et noire est prolongée à la bonne hauteur, avec l'eau dessous et le ciel dessus ; sur le paquebot, les étages à hublots et le quai sont à peu près à leur place.
 - Les détails fins (œil, bride du cheval) ne sont pas retrouvés, et les zones avec peu de contexte autour restent approximatives.
 
-Sur une image hors dataset (`experimentation/test_image.py --run stl10_vits img/bird1.jpg`) :
+Sur une image hors dataset (`analysis/predict_image.py --run stl10_vits bird1.jpg`) :
 
-![Oiseau, stl10_vits](../experimentation/prediction_bird1_v3.png)
+![Oiseau, stl10_vits](../figures/stl10_vits/bird1.png)
 
 - Vrai patch retrouvé dans **51 %** des cas (35/69), contre ~46 % avec `cifar10_d128`.
 - Du bleu apparaît là où se trouve le corps de l'oiseau et le fond sombre est retrouvé, alors que la v1 remplissait la zone de textures brun-vert. La tête noire, l'œil et la branche ne sont pas reconstruits ; le masque cachait presque tout l'oiseau.
@@ -165,13 +165,13 @@ Sur une image hors dataset (`experimentation/test_image.py --run stl10_vits img/
 ```bash
 python -m pytest -q                       # tests unitaires
 python -m jepa.train --run cifar10_d128 > logs/cifar10_d128.log 2>&1  # pré-entraînement (~4 h sur CPU)
-python result_analysis/plot_loss.py --run cifar10_d128       # courbe de loss
-python result_analysis/check_collapse.py --run cifar10_d128  # vérification du collapse
-python result_analysis/predicted_fill.py --run cifar10_d128  # visualisation des prédictions
-python result_analysis/linear_probe.py --run cifar10_d128    # linear probe (~5 min sur CPU)
+python analysis/plot_loss.py --run cifar10_d128       # courbe de loss
+python analysis/check_collapse.py --run cifar10_d128  # vérification du collapse
+python analysis/predicted_fill.py --run cifar10_d128  # visualisation des prédictions
+python analysis/linear_probe.py --run cifar10_d128    # linear probe (~5 min sur CPU)
 
 # stl10_vits, sur GPU Linux (requirements-gpu.txt)
 python -u -m jepa.train --run stl10_vits --resume >> logs/stl10_vits.log 2>&1  # ~3 h 10
-python result_analysis/check_collapse.py --run stl10_vits
-python result_analysis/linear_probe.py --run stl10_vits     # ~2 min sur GPU
+python analysis/check_collapse.py --run stl10_vits
+python analysis/linear_probe.py --run stl10_vits     # ~2 min sur GPU
 ```

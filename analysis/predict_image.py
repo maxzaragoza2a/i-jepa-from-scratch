@@ -1,20 +1,20 @@
-"""Teste le modèle sur des images hors dataset déposées dans ce dossier.
+"""Teste le modèle sur des images hors dataset déposées dans images/.
 
 Chaque image (.jpg, .jpeg, .png, .bmp, .webp) est recadrée au carré (centre),
 réduite à la résolution du run (32x32 pour CIFAR-10, 64x64 pour STL-10,
 96x96 pour stl10_vits), puis traitée comme dans
-result_analysis/predicted_fill.py : un masque, la prédiction des blocs cibles,
+analysis/predicted_fill.py : un masque, la prédiction des blocs cibles,
 et le retrieval des patchs les plus proches parmi les images de test du dataset du run.
 
 Le score « vrai patch en top-1 » est aussi calculé : les patchs de l'image
 testée sont ajoutés à la banque le temps de cette mesure.
 
 Usage (depuis la racine du projet) :
-    python experimentation/test_image.py
-    python experimentation/test_image.py --seed 3
-    python experimentation/test_image.py chat.jpg
-    python experimentation/test_image.py --run cifar10_d128
-    python experimentation/test_image.py --target-scale 0.07 0.10   # blocs 2x plus petits
+    python analysis/predict_image.py                  # toutes les images de images/
+    python analysis/predict_image.py --seed 3
+    python analysis/predict_image.py chat.jpg         # -> figures/<run>/chat.png
+    python analysis/predict_image.py --run cifar10_d128
+    python analysis/predict_image.py --target-scale 0.07 0.10   # blocs 2x plus petits
 """
 
 import argparse
@@ -24,10 +24,9 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-HERE = Path(__file__).resolve().parent
-ROOT = HERE.parent
+ROOT = Path(__file__).resolve().parent.parent
+IMAGES = ROOT / "images"
 sys.path.insert(0, str(ROOT))
-sys.path.insert(0, str(ROOT / "result_analysis"))
 
 from jepa.config import DEFAULT_RUN, PRESETS, get_config  # noqa: E402
 from jepa.masking import sample_masks  # noqa: E402
@@ -70,23 +69,26 @@ def self_hits(model, bank, images, context_indices, target_indices):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("files", nargs="*", help="images à tester (défaut : tout le dossier)")
+    parser.add_argument("files", nargs="*", help="images de images/ à tester (défaut : toutes)")
     parser.add_argument("--run", default=DEFAULT_RUN, choices=sorted(PRESETS),
                         help="run à charger (preset de jepa/config.py)")
     parser.add_argument("--seed", type=int, default=0, help="tirage du masque")
     parser.add_argument("--out", default=None,
-                        help="image produite (défaut : predictions_<run>.png)")
+                        help="image produite (défaut : figures/<run>/<image>.png, "
+                             "ou images.png pour plusieurs images)")
     parser.add_argument("--target-scale", type=float, nargs=2, metavar=("MIN", "MAX"),
                         help="aire de chaque bloc cible en fraction de la grille "
                              "(défaut : celle de l'entraînement, 0.15 0.20)")
     args = parser.parse_args()
-    args.out = args.out or str(HERE / f"predictions_{args.run}.png")
-
-    paths = ([HERE / f for f in args.files] if args.files else
-             sorted(p for p in HERE.rglob("*") if p.suffix.lower() in EXTENSIONS
-                    and p.resolve() != Path(args.out).resolve()))
+    paths = ([IMAGES / f for f in args.files] if args.files else
+             sorted(p for p in IMAGES.iterdir() if p.suffix.lower() in EXTENSIONS))
     if not paths:
-        sys.exit(f"Aucune image trouvée dans {HERE}. Déposez-y un .jpg ou un .png.")
+        sys.exit(f"Aucune image trouvée dans {IMAGES}. Déposez-y un .jpg ou un .png.")
+    if not args.out:
+        name = paths[0].stem if len(paths) == 1 else "images"
+        out = ROOT / "figures" / args.run / f"{name}.png"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        args.out = str(out)
 
     config = get_config(args.run)
     if args.target_scale:

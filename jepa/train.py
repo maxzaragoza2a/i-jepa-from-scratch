@@ -20,7 +20,7 @@ Usage:
 The weights go to checkpoints/<run>/jepa.weights.h5 after every epoch, read
 by the analysis scripts. checkpoints/<run>/resume/ holds what --resume needs
 on top of them: the optimizer state, the step and the state of the mask
-generator. To keep the log that result_analysis/plot_loss.py reads:
+generator. To keep the log that analysis/plot_loss.py reads:
     python -m jepa.train --run cifar10_d256 > logs/cifar10_d256.log 2>&1
 """
 
