@@ -1,19 +1,19 @@
-"""Visualise les prédictions du modèle sur des images de test.
+"""Visualise the predictions of the model on test images.
 
-I-JEPA prédit des embeddings, pas des pixels : il n'y a pas de décodeur. Pour
-voir une prédiction, chaque patch masqué est remplacé par le patch d'une AUTRE
-image de test dont l'embedding (encodeur cible) est le plus proche, en distance
-L2, de l'embedding prédit (retrieval par plus proche voisin).
+I-JEPA predicts embeddings, not pixels: there is no decoder. To see a
+prediction, each masked patch is replaced by the patch of ANOTHER test image
+whose embedding (target encoder) is nearest, in L2 distance, to the predicted
+embedding (nearest-neighbour retrieval).
 
-Lignes : image originale, ce que voit le modèle (contexte), prédiction (contexte
-+ patchs retrouvés dans les blocs cibles). Un seul masque pour toutes les images,
-comme à l'entraînement.
+Rows: original image, what the model sees (context), prediction (context +
+patches retrieved in the target blocks). A single mask for every image, as in
+training.
 
-Usage (depuis la racine du projet) :
+Usage (from the project root):
     python analysis/predicted_fill.py
     python analysis/predicted_fill.py --seed 3 --images 3
     python analysis/predicted_fill.py --run cifar10_d128
-    python analysis/predicted_fill.py --target-scale 0.07 0.10   # blocs 2x plus petits
+    python analysis/predicted_fill.py --target-scale 0.07 0.10   # blocks 2x smaller
 """
 
 import argparse
@@ -33,13 +33,13 @@ from jepa.train import checkpoint_path  # noqa: E402
 from jepa.visualise import (BLOCK_COLOURS, block_bounds,  # noqa: E402
                             context_view, denormalise, patch_region)
 
-# 2048 images de test, soit 131k patchs candidats en grille 8x8 et 295k en
-# grille 12x12 (stl10_vits), quelle que soit la taille de batch du run.
+# 2048 test images, i.e. 131k candidate patches on the 8x8 grid and 295k on
+# the 12x12 grid (stl10_vits), whatever the batch size of the run.
 BANK_IMAGES = 2048
 
 
 def load_model(config, images, rng, run):
-    """Même séquence de build que dans train.py, puis chargement des poids du run."""
+    """Same build sequence as in train.py, then load the weights of the run."""
     model = JEPA(config)
     model.init_target_encoder()
     model(images, *sample_masks(config, rng))
@@ -48,13 +48,13 @@ def load_model(config, images, rng, run):
 
 
 class PatchBank:
-    """Embedding cible et pixels de chaque patch de N images de test du dataset du run."""
+    """Target embedding and pixels of every patch of N test images of the run's dataset."""
 
     def __init__(self, model, config, num_images=BANK_IMAGES):
         test = build_probe_dataset(config, split="test").unbatch().take(num_images).batch(128)
         batches = [img for img, _ in test]
         self.batches = batches
-        self.images = np.concatenate(batches)  # standardisées
+        self.images = np.concatenate(batches)  # standardised
         self.pixels = denormalise(self.images, config)
         emb = np.concatenate([np.asarray(model.target_encoder(b, training=False)) for b in batches])
         self.emb = emb.reshape(len(self.images) * config.num_patches, -1)
@@ -66,20 +66,20 @@ class PatchBank:
         return len(self.emb)
 
     def distances(self, query):
-        """Distance L2 (à une constante près) de query (D,) à chaque patch."""
+        """L2 distance (up to a constant) from query (D,) to every patch."""
         return self.sq - 2 * self.emb @ query
 
     def patch(self, flat_index):
-        """Pixels du patch numéro flat_index de la banque."""
+        """Pixels of patch number flat_index of the bank."""
         image, token = divmod(int(flat_index), self.config.num_patches)
         rows, cols = patch_region(token, self.config)
         return self.pixels[image][rows, cols]
 
 
 def predicted_tokens(model, images, context_indices, target_indices):
-    """-> {token: (B, D)}, la prédiction de chaque token masqué.
+    """-> {token: (B, D)}, the prediction of every masked token.
 
-    Les blocs cibles peuvent se chevaucher : on moyenne les prédictions.
+    The target blocks can overlap: their predictions are averaged.
     """
     preds = model.predict_targets(images, context_indices, target_indices, training=False)
     sums, counts = {}, {}
@@ -92,17 +92,17 @@ def predicted_tokens(model, images, context_indices, target_indices):
 
 
 def fill_images(model, bank, images, context_indices, target_indices, exclude=None):
-    """Comble les blocs cibles de chaque image par retrieval dans la banque.
+    """Fill the target blocks of each image by retrieval in the bank.
 
     Args:
-        images: (B, H, W, C), standardisées.
-        exclude: pour chaque image, son indice dans la banque (ses propres
-            patchs sont alors interdits), ou None si elle n'y est pas.
+        images: (B, H, W, C), standardised.
+        exclude: for each image, its index in the bank (its own patches are
+            then forbidden), or None if it is not in the bank.
 
     Returns:
-        (fills, hits, total) : images comblées dans [0, 1], et, si exclude est
-        donné, combien de vrais patchs sont le plus proche voisin de leur
-        prédiction, banque complète.
+        (fills, hits, total): filled images in [0, 1] and, if exclude is
+        given, how many true patches are the nearest neighbour of their
+        prediction, over the whole bank.
     """
     config = bank.config
     preds = predicted_tokens(model, images, context_indices, target_indices)
@@ -124,14 +124,14 @@ def fill_images(model, bank, images, context_indices, target_indices, exclude=No
 
 def plot_fills(originals, fills, context_indices, target_indices, config, title, out,
                names=None):
-    """Grille 3 lignes : original, contexte, prédiction. Sauvée dans out."""
+    """3-row grid: original, context, prediction. Saved to out."""
     import matplotlib.pyplot as plt
     from matplotlib.patches import Rectangle
 
     n = len(originals)
     fig, axes = plt.subplots(3, n, figsize=(2.6 * n, 8.2), squeeze=False)
-    labels = ["image originale", f"vu par le modèle ({context_indices.size} patchs)",
-              "prédiction (retrieval)"]
+    labels = ["original image", f"seen by the model ({context_indices.size} patches)",
+              "prediction (retrieval)"]
     for col in range(n):
         panels = [originals[col], context_view(originals[col], context_indices, config), fills[col]]
         for row, panel in enumerate(panels):
@@ -157,20 +157,20 @@ def plot_fills(originals, fills, context_indices, target_indices, config, title,
 
 def mask_summary(context_indices, target_indices, config):
     hidden = np.unique(np.concatenate(target_indices)).size
-    return f"{hidden} patchs masqués en {len(target_indices)} blocs (sur {config.num_patches})"
+    return f"{hidden} patches masked in {len(target_indices)} blocks (out of {config.num_patches})"
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--run", default=DEFAULT_RUN, choices=sorted(PRESETS),
-                        help="run à charger (preset de jepa/config.py)")
-    parser.add_argument("--seed", type=int, default=0, help="tirage du masque et des images")
+                        help="run to load (preset of jepa/config.py)")
+    parser.add_argument("--seed", type=int, default=0, help="seed of the mask and of the images")
     parser.add_argument("--images", type=int, default=3)
     parser.add_argument("--out", default=None,
-                        help="image produite (défaut : figures/<run>/predictions.png)")
+                        help="output image (default: figures/<run>/predictions.png)")
     parser.add_argument("--target-scale", type=float, nargs=2, metavar=("MIN", "MAX"),
-                        help="aire de chaque bloc cible en fraction de la grille "
-                             "(défaut : celle de l'entraînement, 0.15 0.20)")
+                        help="area of each target block as a fraction of the grid "
+                             "(default: the training one, 0.15 0.20)")
     args = parser.parse_args()
     if args.out:
         out = args.out
@@ -195,12 +195,12 @@ def main():
                                      exclude=chosen)
     title = (f"I-JEPA ({args.run}), test set  --  seed {args.seed}, "
              f"{mask_summary(context_indices, target_indices, config)}\n"
-             f"chaque patch masqué = patch d'une autre image dont l'embedding est le plus proche "
-             f"de la prédiction\nvrai patch retrouvé en 1er parmi {len(bank) // 1000}k : "
-             f"{100 * hits / total:.0f} % ({hits}/{total})")
+             f"each masked patch = patch of another image whose embedding is nearest "
+             f"to the prediction\ntrue patch retrieved 1st among {len(bank) // 1000}k: "
+             f"{100 * hits / total:.0f}% ({hits}/{total})")
     plot_fills(denormalise(images, config), fills, context_indices, target_indices, config,
                title, out)
-    print(f"vrai patch en top-1 : {hits}/{total} ({100 * hits / total:.1f} %)")
+    print(f"true patch in top-1: {hits}/{total} ({100 * hits / total:.1f}%)")
 
 
 if __name__ == "__main__":

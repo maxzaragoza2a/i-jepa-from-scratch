@@ -1,19 +1,19 @@
-"""Linear probe : mesure la qualité des représentations par la classification.
+"""Linear probe: measure the quality of the representations by classification.
 
-L'encodeur cible est figé. Chaque image devient un vecteur, la moyenne de ses
-tokens (64 ou 144 selon le run), puis une régression logistique apprend les
-classes à partir de ces vecteurs. Plus la précision sur le test est haute, plus
-l'information de classe est lisible linéairement dans les représentations.
+The target encoder is frozen. Each image becomes a vector, the mean of its
+tokens (64 or 144 depending on the run), then a logistic regression learns the
+classes from these vectors. The higher the test accuracy, the more linearly
+readable the class information is in the representations.
 
-Données : les splits annotés du dataset du run (CIFAR-10 : 50k train / 10k
-test ; STL-10 : 5k train / 8k test), sans augmentation. La régularisation C est
-choisie sur 10 % du train mis de côté, puis le classifieur est réentraîné sur
-tout le train.
+Data: the labelled splits of the run's dataset (CIFAR-10: 50k train / 10k
+test; STL-10: 5k train / 8k test), without augmentation. The regularisation C
+is chosen on 10% of the train split held out, then the classifier is
+re-trained on the whole train split.
 
-Un encodeur aléatoire de même architecture sert de référence : l'écart entre
-les deux est ce que le pré-entraînement a appris.
+A random encoder of the same architecture serves as a reference: the gap
+between the two is what the pre-training has learned.
 
-Usage (depuis la racine du projet) :
+Usage (from the project root):
     python analysis/linear_probe.py --run cifar10_d128
     python analysis/linear_probe.py --run cifar10_d128 stl10_vits
 """
@@ -41,21 +41,21 @@ VALIDATION_FRACTION = 0.1
 
 
 def build_model(config, images, run=None):
-    """Même séquence de build que dans train.py, puis chargement des poids
-    du run (aucun si run vaut None : encodeur aléatoire)."""
+    """Same build sequence as in train.py, then load the weights of the run
+    (none if run is None: random encoder)."""
     model = JEPA(config)
     model.init_target_encoder()
     model(images, *sample_masks(config, np.random.default_rng(0)))
     if run is not None:
         path = checkpoint_path(run, ROOT)
         if not Path(path).exists():
-            sys.exit(f"pas de checkpoint pour {run} : {path}")
+            sys.exit(f"no checkpoint for {run}: {path}")
         model.load_weights(path)
     return model
 
 
 def features(encoder, dataset):
-    """-> (moyenne des tokens par image (n, d), labels (n,))."""
+    """-> (mean of the tokens per image (n, d), labels (n,))."""
     feats, labels = [], []
     for images, labs in dataset:
         tokens = encoder(images, training=False)
@@ -75,10 +75,10 @@ def accuracy(scaler, clf, x, y):
 
 
 def probe(x_train, y_train, x_test, y_test, seed=0):
-    """Choix de C sur une validation, réentraînement sur tout le train.
+    """Choose C on a validation split, re-train on the whole train split.
 
     Returns:
-        (précision test, précision train, C retenu).
+        (test accuracy, train accuracy, chosen C).
     """
     rng = np.random.default_rng(seed)
     order = rng.permutation(len(x_train))
@@ -95,9 +95,9 @@ def probe(x_train, y_train, x_test, y_test, seed=0):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--run", nargs="+", required=True, choices=sorted(PRESETS),
-                        help="run(s) à évaluer (presets de jepa/config.py)")
+                        help="run(s) to evaluate (presets of jepa/config.py)")
     parser.add_argument("--no-random", action="store_true",
-                        help="ne pas évaluer l'encodeur aléatoire de référence")
+                        help="do not evaluate the random reference encoder")
     args = parser.parse_args()
 
     rows = []
@@ -107,8 +107,8 @@ def main():
         test_ds = build_probe_dataset(config, split="test", shuffle=False)
         first = next(iter(train_ds))[0]
 
-        encoders = {} if args.no_random else {"aléatoire": None}
-        encoders["entraîné"] = run
+        encoders = {} if args.no_random else {"random": None}
+        encoders["trained"] = run
         for name, weights in encoders.items():
             t0 = time.time()
             encoder = build_model(config, first, weights).target_encoder
@@ -116,10 +116,10 @@ def main():
             x_test, y_test = features(encoder, test_ds)
             test_acc, train_acc, c = probe(x_train, y_train, x_test, y_test, config.seed)
             rows.append((run, name, test_acc, train_acc, c, len(x_train), len(x_test)))
-            print(f"{run} / {name} : {100 * test_acc:.1f} % en test "
+            print(f"{run} / {name}: {100 * test_acc:.1f}% on test "
                   f"({time.time() - t0:.0f} s)", flush=True)
 
-    print(f"\n{'run':<14}{'encodeur':<11}{'test':>8}{'train':>8}{'C':>7}"
+    print(f"\n{'run':<14}{'encoder':<11}{'test':>8}{'train':>8}{'C':>7}"
           f"{'n train':>9}{'n test':>8}")
     for run, name, test_acc, train_acc, c, n_train, n_test in rows:
         print(f"{run:<14}{name:<11}{100 * test_acc:>7.1f}%{100 * train_acc:>7.1f}%"

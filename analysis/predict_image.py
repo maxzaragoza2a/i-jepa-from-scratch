@@ -1,20 +1,20 @@
-"""Teste le modèle sur des images hors dataset déposées dans images/.
+"""Test the model on images from outside the dataset, put in images/.
 
-Chaque image (.jpg, .jpeg, .png, .bmp, .webp) est recadrée au carré (centre),
-réduite à la résolution du run (32x32 pour CIFAR-10, 64x64 pour STL-10,
-96x96 pour stl10_vits), puis traitée comme dans
-analysis/predicted_fill.py : un masque, la prédiction des blocs cibles,
-et le retrieval des patchs les plus proches parmi les images de test du dataset du run.
+Each image (.jpg, .jpeg, .png, .bmp, .webp) is cropped to a square (centre),
+resized to the resolution of the run (32x32 for CIFAR-10, 64x64 for STL-10,
+96x96 for stl10_vits), then handled as in analysis/predicted_fill.py: one
+mask, the prediction of the target blocks, and the retrieval of the nearest
+patches among the test images of the run's dataset.
 
-Le score « vrai patch en top-1 » est aussi calculé : les patchs de l'image
-testée sont ajoutés à la banque le temps de cette mesure.
+The "true patch in top-1" score is computed too: the patches of the tested
+image are added to the bank for this measure only.
 
-Usage (depuis la racine du projet) :
-    python analysis/predict_image.py                  # toutes les images de images/
+Usage (from the project root):
+    python analysis/predict_image.py                  # every image of images/
     python analysis/predict_image.py --seed 3
-    python analysis/predict_image.py chat.jpg         # -> figures/<run>/chat.png
+    python analysis/predict_image.py cat.jpg          # -> figures/<run>/cat.png
     python analysis/predict_image.py --run cifar10_d128
-    python analysis/predict_image.py --target-scale 0.07 0.10   # blocs 2x plus petits
+    python analysis/predict_image.py --target-scale 0.07 0.10   # blocks 2x smaller
 """
 
 import argparse
@@ -37,7 +37,7 @@ EXTENSIONS = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
 
 
 def load_image(path, config):
-    """Fichier -> (image_size, image_size, 3) dans [0, 1], recadré au centre puis réduit."""
+    """File -> (image_size, image_size, 3) in [0, 1], centre-cropped then resized."""
     img = Image.open(path).convert("RGB")
     side = min(img.size)
     left, top = (img.width - side) // 2, (img.height - side) // 2
@@ -51,8 +51,8 @@ def standardise(images, config):
 
 
 def self_hits(model, bank, images, context_indices, target_indices):
-    """Combien de vrais patchs sont le plus proche voisin de leur prédiction,
-    dans la banque de test complétée des patchs de l'image elle-même."""
+    """How many true patches are the nearest neighbour of their prediction,
+    in the test bank completed with the patches of the image itself."""
     config = bank.config
     own = np.asarray(model.target_encoder(images, training=False))  # (B, N, D)
     preds = predicted_tokens(model, images, context_indices, target_indices)
@@ -69,21 +69,21 @@ def self_hits(model, bank, images, context_indices, target_indices):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("files", nargs="*", help="images de images/ à tester (défaut : toutes)")
+    parser.add_argument("files", nargs="*", help="images of images/ to test (default: all)")
     parser.add_argument("--run", default=DEFAULT_RUN, choices=sorted(PRESETS),
-                        help="run à charger (preset de jepa/config.py)")
-    parser.add_argument("--seed", type=int, default=0, help="tirage du masque")
+                        help="run to load (preset of jepa/config.py)")
+    parser.add_argument("--seed", type=int, default=0, help="seed of the mask")
     parser.add_argument("--out", default=None,
-                        help="image produite (défaut : figures/<run>/<image>.png, "
-                             "ou images.png pour plusieurs images)")
+                        help="output image (default: figures/<run>/<image>.png, "
+                             "or images.png for several images)")
     parser.add_argument("--target-scale", type=float, nargs=2, metavar=("MIN", "MAX"),
-                        help="aire de chaque bloc cible en fraction de la grille "
-                             "(défaut : celle de l'entraînement, 0.15 0.20)")
+                        help="area of each target block as a fraction of the grid "
+                             "(default: the training one, 0.15 0.20)")
     args = parser.parse_args()
     paths = ([IMAGES / f for f in args.files] if args.files else
              sorted(p for p in IMAGES.iterdir() if p.suffix.lower() in EXTENSIONS))
     if not paths:
-        sys.exit(f"Aucune image trouvée dans {IMAGES}. Déposez-y un .jpg ou un .png.")
+        sys.exit(f"No image found in {IMAGES}. Put a .jpg or a .png there.")
     if not args.out:
         name = paths[0].stem if len(paths) == 1 else "images"
         out = ROOT / "figures" / args.run / f"{name}.png"
@@ -104,14 +104,14 @@ def main():
     fills, _, _ = fill_images(model, bank, images, context_indices, target_indices)
     hits, total = self_hits(model, bank, images, context_indices, target_indices)
 
-    title = (f"I-JEPA ({args.run}), images hors {config.dataset}  --  seed {args.seed}, "
+    title = (f"I-JEPA ({args.run}), images outside {config.dataset}  --  seed {args.seed}, "
              f"{mask_summary(context_indices, target_indices, config)}\n"
-             f"chaque patch masqué = patch de test {config.dataset} dont l'embedding est le plus proche "
-             f"de la prédiction\nvrai patch retrouvé en 1er (parmi {len(bank) // 1000}k + les "
-             f"siens) : {100 * hits / total:.0f} % ({hits}/{total})")
+             f"each masked patch = {config.dataset} test patch whose embedding is nearest "
+             f"to the prediction\ntrue patch retrieved 1st (among {len(bank) // 1000}k + its "
+             f"own): {100 * hits / total:.0f}% ({hits}/{total})")
     plot_fills(originals, fills, context_indices, target_indices, config, title, args.out,
                names=[p.name for p in paths])
-    print(f"vrai patch en top-1 : {hits}/{total} ({100 * hits / total:.1f} %)")
+    print(f"true patch in top-1: {hits}/{total} ({100 * hits / total:.1f}%)")
 
 
 if __name__ == "__main__":

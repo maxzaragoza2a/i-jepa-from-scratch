@@ -1,16 +1,16 @@
-"""Vérifie si l'encodeur cible s'est effondré (collapse), sur des images de test.
+"""Check whether the target encoder has collapsed, on test images.
 
-Pour chaque encodeur (entraîné, et aléatoire comme référence), sur N images :
-    - std par dimension des embeddings L2-normalisés, moyennée sur les dims.
-      Collapse -> ~0. Embeddings bien étalés -> ~1/sqrt(d) (0.088 pour d=128,
-      0.0625 pour d=256).
-    - nombre de dimensions mortes (std < 1e-3).
-    - rang effectif (exp de l'entropie des valeurs singulières normalisées).
-      Collapse dimensionnel -> petit devant d.
-Mesuré sur deux niveaux : l'embedding moyen de chaque image (moyenne des 64
-tokens, 144 pour stl10_vits), et tous les tokens pris séparément.
+For each encoder (trained, and random as a reference), on N images:
+    - std per dimension of the L2-normalised embeddings, averaged over the dims.
+      Collapse -> ~0. Well spread embeddings -> ~1/sqrt(d) (0.088 for d=128,
+      0.0625 for d=256).
+    - number of dead dimensions (std < 1e-3).
+    - effective rank (exp of the entropy of the normalised singular values).
+      Dimensional collapse -> small compared with d.
+Measured at two levels: the mean embedding of each image (mean of the 64
+tokens, 144 for stl10_vits), and every token taken separately.
 
-Usage (depuis la racine du projet) :
+Usage (from the project root):
     python analysis/check_collapse.py                    # DEFAULT_RUN
     python analysis/check_collapse.py --run cifar10_d128
 """
@@ -30,12 +30,12 @@ from jepa.masking import sample_masks  # noqa: E402
 from jepa.model import JEPA  # noqa: E402
 from jepa.train import checkpoint_path  # noqa: E402
 
-NUM_BATCHES = 8  # 8 x 128 = 1024 images de test
+NUM_BATCHES = 8  # 8 x 128 = 1024 test images
 
 
 def build_model(config, images, run=None):
-    """Même séquence de build que dans train.py, puis chargement des poids
-    du run (aucun si run vaut None : encodeur aléatoire)."""
+    """Same build sequence as in train.py, then load the weights of the run
+    (none if run is None: random encoder)."""
     model = JEPA(config)
     model.init_target_encoder()
     model(images, *sample_masks(config, np.random.default_rng(0)))
@@ -45,22 +45,22 @@ def build_model(config, images, run=None):
 
 
 def stats(x):
-    """x: (n, d) -> dict de métriques de collapse."""
+    """x: (n, d) -> dict of collapse metrics."""
     x = x - x.mean(axis=0, keepdims=True)
     raw_std = x.std(axis=0)
     z = x / (np.linalg.norm(x, axis=1, keepdims=True) + 1e-8)
     s = np.linalg.svd(z, compute_uv=False)
     p = s / s.sum()
     return {
-        "std brute moy.": raw_std.mean(),
-        "std normalisée": z.std(axis=0).mean(),
-        "dims mortes": int((raw_std < 1e-3).sum()),
-        "rang effectif": float(np.exp(-(p * np.log(p + 1e-12)).sum())),
+        "mean raw std": raw_std.mean(),
+        "normalised std": z.std(axis=0).mean(),
+        "dead dims": int((raw_std < 1e-3).sum()),
+        "effective rank": float(np.exp(-(p * np.log(p + 1e-12)).sum())),
     }
 
 
 def embed(encoder, batches):
-    """-> (embedding moyen par image (n, d), tous les tokens (n * N, d))."""
+    """-> (mean embedding per image (n, d), every token (n * N, d))."""
     tokens = np.concatenate([np.asarray(encoder(b, training=False)) for b in batches])
     return tokens.mean(axis=1), tokens.reshape(-1, tokens.shape[-1])
 
@@ -68,25 +68,25 @@ def embed(encoder, batches):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--run", default=DEFAULT_RUN, choices=sorted(PRESETS),
-                        help="run à analyser (preset de jepa/config.py)")
+                        help="run to analyse (preset of jepa/config.py)")
     args = parser.parse_args()
 
     config = get_config(args.run)
     batches = [img for img, _ in build_probe_dataset(config, split="test").take(NUM_BATCHES)]
 
     encoders = {
-        "aléatoire (réf.)": build_model(config, batches[0]).target_encoder,
-        "entraîné": build_model(config, batches[0], args.run).target_encoder,
+        "random (ref.)": build_model(config, batches[0]).target_encoder,
+        "trained": build_model(config, batches[0], args.run).target_encoder,
     }
     embeddings = {name: embed(enc, batches) for name, enc in encoders.items()}
 
-    print(f"\nrun {args.run}, {len(batches) * config.batch_size} images de test, "
+    print(f"\nrun {args.run}, {len(batches) * config.batch_size} test images, "
           f"d={config.embed_dim} "
-          f"(std normalisée idéale ~{1 / np.sqrt(config.embed_dim):.3f}, "
-          f"rang effectif max {config.embed_dim})")
-    for i, level in enumerate(("par image (moyenne des tokens)", "par token")):
+          f"(ideal normalised std ~{1 / np.sqrt(config.embed_dim):.3f}, "
+          f"max effective rank {config.embed_dim})")
+    for i, level in enumerate(("per image (mean of the tokens)", "per token")):
         print(f"\n--- {level} ---")
-        print(f"{'encodeur':<18}" + "".join(f"{k:>17}" for k in stats(np.eye(2))))
+        print(f"{'encoder':<18}" + "".join(f"{k:>17}" for k in stats(np.eye(2))))
         for name, emb in embeddings.items():
             m = stats(emb[i])
             print(f"{name:<18}" + "".join(
